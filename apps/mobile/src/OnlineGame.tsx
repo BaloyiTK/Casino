@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { OnlineGameSession, RoomSummary } from "./rooms";
 
 type Props = {
@@ -394,7 +394,19 @@ export default function OnlineGame({ session, room, busy, onDraft, onEndTurn, on
         <Text style={styles.noticeTitle}>PRIVATE HAND PROTECTION</Text>
         <Text style={styles.muted}>Only your own cards are sent to this device. Other players' card identities and the remaining deck stay on the server.</Text>
       </View>
-      {session.phase === "playing" ? <Pressable disabled={busy} onPress={() => Alert.alert("Forfeit match?", session.gameMode === "two" ? "If you forfeit, the other player wins immediately." : "If you forfeit, your team loses and the opposing team wins immediately.", [{ text: "KEEP PLAYING", style: "cancel" }, { text: "FORFEIT MATCH", style: "destructive", onPress: onForfeit }])} style={[styles.forfeitButton, busy && styles.disabled]}><Text style={styles.forfeitText}>FORFEIT MATCH</Text></Pressable> : null}
+      {session.phase === "playing" ? <Pressable disabled={busy} onPress={() => {
+         const message = session.gameMode === "two"
+           ? "If you forfeit, the other player wins immediately."
+           : "If you forfeit, your team loses and the opposing team wins immediately.";
+         if (Platform.OS === "web") {
+           if (typeof window !== "undefined" && window.confirm("Forfeit match?\n\n" + message)) onForfeit();
+           return;
+         }
+         Alert.alert("Forfeit match?", message, [
+           { text: "KEEP PLAYING", style: "cancel" },
+           { text: "FORFEIT MATCH", style: "destructive", onPress: onForfeit }
+         ]);
+       }} style={[styles.forfeitButton, busy && styles.disabled]}><Text style={styles.forfeitText}>FORFEIT MATCH</Text></Pressable> : null}
       <Text style={styles.footer}>CARD ORDER IS PRESERVED · NO AUTOMATIC SORTING</Text>
     </ScrollView>
   );
