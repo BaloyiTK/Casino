@@ -18,6 +18,8 @@ type Props = {
   onApproveTransfer: (buildId: string) => void;
   onRejectTransfer: (buildId: string) => void;
   onForfeit: () => void;
+  onRematch: () => void;
+  onExit: () => void;
 };
 
 type Pip = { x: number; y: number; inverted?: boolean };
@@ -129,7 +131,7 @@ function DraggableHandCard({
   );
 }
 
-export default function OnlineGame({ session, room, busy, onDraft, onEndTurn, onCreateBuild, onTopUp, onCaptureBuild, onCaptureLoose, onRecoverBuild, onShiya, onRequestTransfer, onApproveTransfer, onRejectTransfer, onForfeit }: Props) {
+export default function OnlineGame({ session, room, busy, onDraft, onEndTurn, onCreateBuild, onTopUp, onCaptureBuild, onCaptureLoose, onRecoverBuild, onShiya, onRequestTransfer, onApproveTransfer, onRejectTransfer, onForfeit, onRematch, onExit }: Props) {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const tableRef = useRef<View>(null);
   const [buildMode, setBuildMode] = useState(false);
@@ -176,6 +178,58 @@ export default function OnlineGame({ session, room, busy, onDraft, onEndTurn, on
       <View style={styles.seatBacks}>{Array.from({ length: Math.min(seatHandCount(seat), 5) }, (_, index) => <View key={index} style={styles.seatBackCard}><Text style={styles.seatBackMark}>✦</Text></View>)}</View>
     </View>
   );
+
+  if (session.phase === "game-complete") {
+    const myChoice = room.players?.find((player) => player.is_me)?.post_match_choice ?? null;
+    const decidedPlayers = room.players?.filter((player) => player.post_match_choice).length ?? 0;
+    const totalPlayers = room.max_players;
+    return (
+      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40, backgroundColor: "#001b0b", flexGrow: 1 }}>
+        <Text style={{ color: "#d9ae37", fontSize: 11, fontWeight: "900", letterSpacing: 2, marginBottom: 12 }}>♠ CASINO · MATCH COMPLETE</Text>
+        <View style={{ backgroundColor: "#00300f", borderWidth: 2, borderColor: "#d9b43d", borderRadius: 14, padding: 20, marginBottom: 16 }}>
+          <Text style={{ color: "#ffe47c", fontSize: 24, fontWeight: "900", marginBottom: 10 }}>Game finished</Text>
+          <Text style={{ color: "#fff4cf", fontSize: 14, lineHeight: 22 }}>{session.message || "This match has ended."}</Text>
+          <Text style={{ color: "#e8d49b", fontSize: 10, fontWeight: "800", letterSpacing: 1, marginTop: 18 }}>
+            {session.gameMode === "two" ? "TWO HANDS" : "FOUR HANDS"} · ROOM {room.room_code}
+          </Text>
+        </View>
+        <View style={{ backgroundColor: "#00300f", borderWidth: 1, borderColor: "#54704a", borderRadius: 12, padding: 18 }}>
+          {myChoice === "rematch" ? (
+            <>
+              <Text style={{ color: "#ffe47c", fontSize: 16, fontWeight: "900" }}>REMATCH REQUESTED</Text>
+              <Text style={{ color: "#fff4cf", fontSize: 13, lineHeight: 20, marginTop: 8 }}>
+                Waiting for the other {totalPlayers === 2 ? "player" : "players"} to choose. Your room will be ready for a fresh match once everyone has decided.
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={{ color: "#ffe47c", fontSize: 16, fontWeight: "900" }}>WHAT WOULD YOU LIKE TO DO?</Text>
+              <Text style={{ color: "#fff4cf", fontSize: 12, lineHeight: 19, marginTop: 8, marginBottom: 16 }}>
+                Rematch keeps you in this room. Exit leaves your seat available for another player.
+              </Text>
+              <Pressable disabled={busy} onPress={onRematch} style={{ backgroundColor: "#d5b83e", padding: 16, alignItems: "center", borderRadius: 8, marginBottom: 10, opacity: busy ? 0.55 : 1 }}>
+                <Text style={{ color: "#102116", fontSize: 12, fontWeight: "900", letterSpacing: 1 }}>↻  REMATCH</Text>
+              </Pressable>
+              <Pressable disabled={busy} onPress={onExit} style={{ backgroundColor: "#7c2828", padding: 16, alignItems: "center", borderRadius: 8, opacity: busy ? 0.55 : 1 }}>
+                <Text style={{ color: "#fff", fontSize: 12, fontWeight: "900", letterSpacing: 1 }}>EXIT MATCH</Text>
+              </Pressable>
+            </>
+          )}
+          <View style={{ borderTopWidth: 1, borderTopColor: "#54704a", marginTop: 18, paddingTop: 14 }}>
+            <Text style={{ color: "#d9ae37", fontSize: 10, fontWeight: "900", letterSpacing: 1 }}>PLAYER DECISIONS · {decidedPlayers}/{totalPlayers}</Text>
+            {(room.players ?? []).map((player) => (
+              <Text key={player.seat} style={{ color: "#fff4cf", fontSize: 11, marginTop: 8 }}>
+                Seat {player.seat} · {player.display_name}: {player.post_match_choice === "rematch" ? "Rematch selected" : player.post_match_choice === "exit" ? "Exit selected" : "Choosing…"}
+              </Text>
+            ))}
+          </View>
+        </View>
+        <Text style={{ color: "#d3e2d3", fontSize: 10, marginTop: 18, lineHeight: 16 }}>
+          The room stays reserved until every player has chosen. If everyone exits, the room closes.
+        </Text>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
