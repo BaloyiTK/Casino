@@ -14,7 +14,7 @@ export interface RoomSummary {
   status?: string;
   visibility?: RoomVisibility;
   seat?: number;
-  players?: Array<{ seat: number; display_name: string; is_host: boolean; is_me?: boolean }>;
+  players?: Array<{ seat: number; display_name: string; is_host: boolean; is_me?: boolean; post_match_choice?: "rematch" | "exit" | null }>;
 }
 
 function client() {
@@ -200,4 +200,17 @@ export async function applyGameAction(
     throw new Error(details);
   }
   return data as OnlineGameSession;
+}
+
+export async function choosePostMatch(roomId: string, choice: "rematch" | "exit"): Promise<{ resolved: boolean; room_status?: string; decided_players?: number; total_players?: number }> {
+  await requireSupabaseSession();
+  const { data, error } = await client().rpc("casino_choose_post_match", {
+    p_room_id: roomId,
+    p_choice: choice
+  });
+  if (error) {
+    logDevError("room.post-match-choice", error, { roomId, choice });
+    throw new Error(error.message);
+  }
+  return data as { resolved: boolean; room_status?: string; decided_players?: number; total_players?: number };
 }
