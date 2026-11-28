@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
-import { applyGameAction, choosePostMatch, createRoom, getGameSession, getRoom, isSupabaseConfigured, joinRoom, joinPublicRoom, listPublicRooms, watchRoom, type OnlineGameSession, type RoomSummary, type RoomVisibility } from "./rooms";
+import { applyGameAction, choosePostMatch as submitPostMatchChoice, createRoom, getGameSession, getRoom, isSupabaseConfigured, joinRoom, joinPublicRoom, listPublicRooms, watchRoom, type OnlineGameSession, type RoomSummary, type RoomVisibility } from "./rooms";
 import OnlineGame from "./OnlineGame";
 import type { GameMode } from "./game";
 import { logDevError } from "./devLogger";
@@ -160,7 +160,7 @@ export default function OnlineLobby() {
     const roomId = room.room_id;
     setBusy(true); setError("");
     try {
-      await choosePostMatch(roomId, choice);
+      await submitPostMatchChoice(roomId, choice);
       if (choice === "exit") {
         await clearActiveRoomId();
         setRoom(null);
