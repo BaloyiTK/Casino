@@ -269,3 +269,12 @@ revoke all on function public.casino_commit_game_action(uuid, uuid, bigint, json
 from public, anon, authenticated;
 grant execute on function public.casino_commit_game_action(uuid, uuid, bigint, jsonb, smallint, smallint, text)
 to service_role;
+
+
+-- Repair room status for any matches completed before this migration.
+update public.casino_rooms r
+set status = 'completed'
+from public.casino_games g
+where g.room_id = r.id
+  and g.status = 'game-complete'
+  and r.status = 'playing';
