@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
-import { applyGameAction, createRoom, getGameSession, getRoom, isSupabaseConfigured, joinRoom, joinPublicRoom, listPublicRooms, watchRoom, type OnlineGameSession, type RoomSummary, type RoomVisibility } from "./rooms";
+import { applyGameAction, choosePostMatch, createRoom, getGameSession, getRoom, isSupabaseConfigured, joinRoom, joinPublicRoom, listPublicRooms, watchRoom, type OnlineGameSession, type RoomSummary, type RoomVisibility } from "./rooms";
 import OnlineGame from "./OnlineGame";
 import type { GameMode } from "./game";
 import { logDevError } from "./devLogger";
@@ -68,6 +68,8 @@ export default function OnlineLobby() {
         if (restoredRoom.status === "playing" || restoredRoom.status === "completed") {
           const restoredSession = await getGameSession(roomId, "get");
           if (mounted) setGameSession(restoredSession);
+        } else if (restoredRoom.status === "waiting" || restoredRoom.status === "cancelled") {
+          if (mounted) setGameSession(null);
         }
       } catch (e) { logDevError("lobby.restore-room", e);
         if (mounted) setError(e instanceof Error ? e.message : "Could not restore your previous match.");
@@ -88,6 +90,8 @@ export default function OnlineLobby() {
         if (latest.status === "playing" || latest.status === "completed") {
           const session = await getGameSession(room.room_id, "get");
           if (mounted) setGameSession(session);
+        } else if (latest.status === "waiting") {
+          if (mounted) setGameSession(null);
         }
       } catch (e) { logDevError("lobby.refresh-room", e);
         if (mounted) setError(e instanceof Error ? e.message : "Could not refresh room.");
@@ -151,6 +155,31 @@ export default function OnlineLobby() {
     }
   }
 
+  async function choosePostMatch(choice: "rematch" | "exit") {
+    if (!room) return;
+    const roomId = room.room_id;
+    setBusy(true); setError("");
+    try {
+      await choosePostMatch(roomId, choice);
+      if (choice === "exit") {
+        await clearActiveRoomId();
+        setRoom(null);
+        setGameSession(null);
+        void refreshRooms();
+      } else {
+        const latest = await getRoom(roomId);
+        setRoom(latest);
+        if (latest.status === "waiting") setGameSession(null);
+        else setGameSession(await getGameSession(roomId, "get"));
+      }
+    } catch (e) {
+      logDevError("lobby.post-match-choice", e, { roomId, choice });
+      setError(e instanceof Error ? e.message : "Could not save your post-match choice.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function share() {
     if (!room) return;
     try {
@@ -168,7 +197,7 @@ export default function OnlineLobby() {
         <Text style={styles.kicker}>{gameSession ? "LIVE GAME" : room ? "WAITING LOBBY" : "THE TABLE IS YOURS"}</Text>
         <Text style={styles.hero}>{gameSession ? "Your game is underway." : room ? "Your table is ready." : "Every card has a purpose."}</Text>
         {room ? (gameSession ? (
-          <OnlineGame session={gameSession} room={room} busy={busy} onDraft={(cardId) => void submitAction("draft", cardId)} onEndTurn={() => void submitAction("end-turn")} onCreateBuild={(combination) => void submitAction("create-build", undefined, combination)} onTopUp={(buildId, handCardIds) => void submitAction("top-up-build", undefined, { handCardIds, floorCardIds: [], opponentPileCardIds: [] }, buildId)} onCaptureBuild={(buildId, selection) => void submitAction("capture-build", undefined, selection, buildId)} onCaptureLoose={(handCardId, floorCardId) => void submitAction("capture-loose", handCardId, undefined, undefined, floorCardId)} onRecoverBuild={(capturedBuildId, selection) => void submitAction("recover-build", undefined, selection, undefined, undefined, capturedBuildId)} onShiya={(buildId) => void submitAction("shiya", undefined, undefined, buildId)} onRequestTransfer={(buildId) => void submitAction("request-build-transfer", undefined, undefined, buildId)} onApproveTransfer={(buildId) => void submitAction("approve-build-transfer", undefined, undefined, buildId)} onRejectTransfer={(buildId) => void submitAction("reject-build-transfer", undefined, undefined, buildId)} onForfeit={() => void submitAction("forfeit")} />
+          <OnlineGame session={gameSession} room={room} busy={busy} onDraft={(cardId) => void submitAction("draft", cardId)} onEndTurn={() => void submitAction("end-turn")} onCreateBuild={(combination) => void submitAction("create-build", undefined, combination)} onTopUp={(buildId, handCardIds) => void submitAction("top-up-build", undefined, { handCardIds, floorCardIds: [], opponentPileCardIds: [] }, buildId)} onCaptureBuild={(buildId, selection) => void submitAction("capture-build", undefined, selection, buildId)} onCaptureLoose={(handCardId, floorCardId) => void submitAction("capture-loose", handCardId, undefined, undefined, floorCardId)} onRecoverBuild={(capturedBuildId, selection) => void submitAction("recover-build", undefined, selection, undefined, undefined, capturedBuildId)} onShiya={(buildId) => void submitAction("shiya", undefined, undefined, buildId)} onRequestTransfer={(buildId) => void submitAction("request-build-transfer", undefined, undefined, buildId)} onApproveTransfer={(buildId) => void submitAction("approve-build-transfer", undefined, undefined, buildId)} onRejectTransfer={(buildId) => void submitAction("reject-build-transfer", undefined, undefined, buildId)} onForfeit={() => void submitAction("forfeit")} onRematch={() => void choosePostMatch("rematch")} onExit={() => void choosePostMatch("exit")} />
         ) : (
           <View style={styles.panel}>
             <Text style={styles.label}>{(room.visibility ?? "private").toUpperCase()} ROOM · {room.game_mode === "two" ? "TWO HANDS" : "FOUR HANDS"}</Text>
